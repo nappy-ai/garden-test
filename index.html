@@ -53,7 +53,7 @@ html,body{height:100%;background:var(--cream);color:var(--ink);overflow:hidden;
 /* 프린터 입구 */
 .printer{position:fixed;z-index:40;left:50%;transform:translateX(-50%);top:calc(var(--sat) + 70px);width:min(82vw,340px);height:28px;border-radius:14px;
   background:linear-gradient(#efebdf,#e3ddcc);box-shadow:inset 0 1px 0 rgba(255,255,255,.8),inset 0 -1px 0 rgba(64,60,40,.08),0 3px 8px rgba(64,60,40,.10);display:flex;align-items:center;justify-content:center;pointer-events:none;
-  opacity:0;margin-top:-18px;transition:opacity .45s ease,margin-top .55s cubic-bezier(.2,.9,.3,1.2)}
+  opacity:0;margin-top:-18px;transition:opacity .45s ease,margin-top .55s cubic-bezier(.2,.9,.3,1.2),width .35s ease}
 .printer.on{opacity:1;margin-top:0}   /* 키우는 동안엔 숨김 → 기록하기를 누르면 내려옴 */
 .printer .slot{width:78%;height:7px;border-radius:4px;background:#26301f;box-shadow:inset 0 2px 3px rgba(0,0,0,.55),0 1px 0 rgba(255,255,255,.7)}
 .printer .led{position:absolute;left:11px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:#a9b79a;box-shadow:0 0 0 2px rgba(255,255,255,.5)}
@@ -1118,6 +1118,7 @@ const motor = {
 
 /* 프린터에서 사진이 한 칸씩 끊어 나오는 연출 (레퍼런스: 우편함 슬롯에서 카드가 밀려 나오는 느낌) */
 const wait = ms => new Promise(r => setTimeout(r, ms));
+const SLOT_RATIO = 0.78;   // 프린터 폭 대비 검은 입구 폭 (CSS .slot width와 같게)
 function tween(ms, fn) {
   return new Promise(res => {
     const t0 = performance.now();
@@ -1134,8 +1135,12 @@ async function printPhoto(pol) {
   const pr = printer.getBoundingClientRect();
   const slotY = pr.top + pr.height / 2;
   const wide = matchMedia('(min-width: 700px) and (min-aspect-ratio: 4/5)').matches;   // PC 같은 넓은 화면
-  const roomH = innerHeight - slotY - (wide ? 150 : 210) - CFG.PRINT_DROP_PX;   // 아래 버튼 자리 남기기 (넓은 화면은 버튼이 한 줄이라 덜 남김)
-  const w = Math.min(innerWidth * 0.74, pr.width * (wide ? 0.9 : 0.74), roomH / ratio);
+  const roomH = innerHeight - slotY - (wide ? 175 : 210) - CFG.PRINT_DROP_PX;   // 아래 버튼 자리 남기기 (넓은 화면은 버튼이 한 줄이라 덜 남김)
+  // 사진 크기를 먼저 정하고, 프린터 입구(가운데 검은 틈)가 사진보다 넉넉히 넓도록 프린터를 맞춰 늘림
+  const maxPrinter = Math.min(innerWidth * 0.94, wide ? 760 : 420);
+  const w = Math.min(innerWidth * (wide ? 0.6 : 0.74), roomH / ratio, maxPrinter * SLOT_RATIO - 24);
+  const needW = Math.max(pr.width, (w + 24) / SLOT_RATIO);
+  if (needW > pr.width + 1) { printer.style.width = needW + 'px'; await wait(380); }
   out.style.top = slotY + 'px';
   out.style.width = (w + 28) + 'px';
   paper.replaceChildren(img);
