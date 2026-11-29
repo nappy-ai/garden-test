@@ -169,7 +169,7 @@ const CFG = {
   CEIL_PAD: 0.05, CEIL_SENSE: 0.35, FLOWER_CEIL: 0.25,   // 천장: 붙는 거리 / 알아채는 거리 / 꽃이 있을 때 여유    // 꽃이 화면 가장자리에서 떨어져 있는 거리
   FLOWER_AVOID: 0.9,    // 꽃이 예전 줄기와 이 거리 안으로 들어가지 않게 피함        // 잎 위치 후보 수 (클수록 일정한 간격, 작을수록 자유분방)
   TOUCH_PAD: 0.1, BEND_AMOUNT: 2.2,   // 잎·꽃잎이 닿았을 때 휘는 거리와 세기  // 꽃 아래로 이 길이만큼은 잎을 두지 않음
-  BUD_SIZE: 2.3, FLOWER_SIZE: 2.3,   // 꽃봉오리 / 활짝 핀 꽃 크기 배율    // 입 최대로 벌렸을 때 초당 개화량 (0→1)
+  BUD_SIZE: 1.15, FLOWER_SIZE: 2.4,   // 꽃봉오리 / 활짝 핀 꽃 크기 배율    // 입 최대로 벌렸을 때 초당 개화량 (0→1)
   TILT_GAIN: 0.6,       // 고개 각도 → 실시간 휨 배율 (고개 세우면 풀림)
   TILT_STEER: 4.5,      // 웃으며 자랄 때 고개 방향으로 줄기가 틀어지는 힘 (흔적으로 남음)
   JAW_SMILE_LEAK: 0.9, JAW_LEAK_FROM: 0.15, // 입을 벌리면 미소 값도 같이 오르는 현상 보정 (입 벌림 × 이 값만큼 미소에서 뺌)
@@ -698,7 +698,7 @@ function shapePetal(P, open) {             // open: 0(봉오리 속 구겨짐) ~
   P.lastKey = key;
   const pos = P.geo.attributes.position, L = POPPY.L, W = L * 0.62 * P.widthMul;
   const cr = THREE.MathUtils.lerp(0.11, 0.028, open);        // 주름 깊이: 펴질수록 얕게
-  const cup = THREE.MathUtils.lerp(0.95, 0.45, open);        // 오목함
+  const cup = THREE.MathUtils.lerp(0.95, 0.22, open);        // 오목함
   for (let k = 0; k < pos.count; k++) {
     const u = P.base[k * 2], v = P.base[k * 2 + 1];
     const hw = petalHalfWidth(v) * THREE.MathUtils.lerp(0.55, 1, open);
@@ -798,23 +798,25 @@ function updateFlower(n) {
     flower.quaternion.slerp(LOOKQ, w);
     head.rotation.z *= 1 - w;
   }
-  const appear = Math.min(1, (clock - plant.budAt) / 0.7);
+  const appear = Math.min(1, (clock - plant.budAt) / 1.6);   // 봉오리가 천천히 부풀어 오름
   const e = smooth(0, 1, b);
-  flower.scale.setScalar(easeOutBack(appear) * THREE.MathUtils.lerp(CFG.BUD_SIZE, CFG.FLOWER_SIZE, e));
+  flower.scale.setScalar(smooth(0, 1, appear) * THREE.MathUtils.lerp(CFG.BUD_SIZE, CFG.FLOWER_SIZE, smooth(0.1, 0.9, b)));   // 피는 만큼 점점 커짐
   // 꽃받침: 0~0.2 금이 가며 벌어짐 → 0.2~0.55 옆으로 젖혀지며 떨어져 사라짐
-  const crack = smooth(0, 0.2, b), fall = smooth(0.2, 0.55, b);
+  // 꽃받침: 천천히 벌어지며 뒤로 젖혀지고, 꽃잎이 커지는 동안 조금씩 작아져 사라짐 (갑자기 떨어지지 않게)
+  const crack = smooth(0, 0.3, b), fall = smooth(0.15, 0.85, b);
   for (const sp of sepals) {
-    sp.hinge.rotation.z = sp.dir * (0.18 * crack + 1.9 * fall);
-    sp.m.position.y = -0.05 * fall;
-    sp.m.material.opacity = 1 - smooth(0.4, 0.58, b);
+    sp.hinge.rotation.z = sp.dir * (0.25 * crack + 1.5 * fall);
+    sp.m.position.y = 0;
+    sp.m.scale.setScalar(1 - 0.85 * smooth(0.25, 0.9, b));
+    sp.m.material.opacity = 1 - smooth(0.6, 0.92, b);
     hairMat.opacity = 0.85 * sp.m.material.opacity;
-    sp.m.visible = b < 0.6;
+    sp.m.visible = b < 0.93;
   }
   // 꽃잎: 봉오리 속에선 작게 구겨져 있다가, 펴지면서 커지고 컵 → 접시 모양으로 열림
   const open = smooth(0.08, 1, b);
   for (const p of poppyPetals) {
     shapePetal(p.P, open);
-    p.tilt.rotation.x = THREE.MathUtils.lerp(0.08, p.outer ? 0.98 : 0.8, smooth(0.25, 1, b));   // 활짝 펴도 얕은 그릇 모양
+    p.tilt.rotation.x = THREE.MathUtils.lerp(0.08, p.outer ? 1.42 : 1.25, smooth(0.25, 1, b));   // 활짝: 거의 평평하게 펼쳐짐
     const sc = THREE.MathUtils.lerp(0.42, 1, smooth(0.05, 0.75, b));
     p.m.scale.setScalar(sc);
     p.m.visible = b > 0.02;
