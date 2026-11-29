@@ -170,7 +170,7 @@ const CFG = {
   BUD_SIZE: 1.6, FLOWER_SIZE: 2.2,   // 꽃봉오리 / 활짝 핀 꽃 크기 배율    // 입 최대로 벌렸을 때 초당 개화량 (0→1)
   TILT_GAIN: 0.6,       // 고개 각도 → 실시간 휨 배율 (고개 세우면 풀림)
   TILT_STEER: 4.5,      // 웃으며 자랄 때 고개 방향으로 줄기가 틀어지는 힘 (흔적으로 남음)
-  JAW_SMILE_LEAK: 0.55, JAW_LEAK_FROM: 0.15, // 입을 벌리면 미소 값도 같이 오르는 현상 보정 (입 벌림 × 이 값만큼 미소에서 뺌)
+  JAW_SMILE_LEAK: 0.9, JAW_LEAK_FROM: 0.15, // 입을 벌리면 미소 값도 같이 오르는 현상 보정 (입 벌림 × 이 값만큼 미소에서 뺌)
   STEP: 0.05,           // 경로 점 간격
   MAX_POINTS: 3000,     // 넘으면 경로 단순화(점 간격 2배로 재샘플)
   // 투명 상자 안에서의 움직임
@@ -786,7 +786,8 @@ function applyFace(dt, nowMs) {
   // 미소 → 줄기 (동시 인식: 각각 독립 판정)
   if (!st.smileOn && face.smile > CFG.SMILE_ON) st.smileOn = true;
   else if (st.smileOn && face.smile < CFG.SMILE_OFF) st.smileOn = false;
-  if (st.smileOn) {
+  // 입을 벌리고 있는 동안엔 줄기 성장을 멈춤 → 입 벌리기는 꽃만 피움
+  if (st.smileOn && !st.jawOn) {
     const k = THREE.MathUtils.clamp((face.smile - CFG.SMILE_OFF) / (CFG.SMILE_FULL - CFG.SMILE_OFF), 0.35, 1);
     grow(CFG.GROW_SPEED * k * dt);
   }
