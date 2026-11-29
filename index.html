@@ -789,14 +789,13 @@ function updateFlower(n) {
   flower.quaternion.setFromUnitVectors(YUP, T);
   const b = plant.bloom;
   // 봉오리는 고개를 푹 숙이고 있다가, 피면서 고개를 듦 (양귀비 특징)
-  head.rotation.z = 1.75 * (1 - smooth(0.12, 0.7, b));   // 화면 옆쪽으로 고개를 숙여 잘 보이게
+  head.rotation.z = 0;   // 봉오리·꽃은 줄기가 자라는 방향을 그대로 향함
   if (st.look > 0.001) {
     // 꽃 얼굴이 지금 화면을 보는 사람 쪽을 향하도록 (숙인 고개도 같이 듦)
     LOOKDIR.set(Math.sin(viewYaw) * Math.cos(PITCH), Math.sin(PITCH), Math.cos(viewYaw) * Math.cos(PITCH));
     LOOKQ.setFromUnitVectors(YUP, LOOKDIR);
     const w = st.look * st.look * (3 - 2 * st.look);
     flower.quaternion.slerp(LOOKQ, w);
-    head.rotation.z *= 1 - w;
   }
   const appear = Math.min(1, (clock - plant.budAt) / 1.6);   // 봉오리가 천천히 부풀어 오름
   const e = smooth(0, 1, b);
