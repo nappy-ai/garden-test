@@ -468,6 +468,8 @@ const tipCap = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 8), stemMat);
 tipCap.castShadow = true; scene.add(tipCap);
 
 /* ---------- 잎 (인스턴스, 개수 제한 없음 — 용량은 자동 확장) ---------- */
+// 잎: 둥근 잎 (살짝 오목하고 끝이 처짐)
+const LEAF_LEN = 0.56, LEAF_VARIANTS = 1;
 function makeLeafGeo() {
   const sh = new THREE.Shape();
   sh.moveTo(0, 0);
@@ -482,19 +484,22 @@ function makeLeafGeo() {
   g.computeVertexNormals();
   return g;
 }
-const leafGeo = makeLeafGeo();
 const leafMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6, side: THREE.DoubleSide });
-let leafCap = 0, leafMesh = null;
 const leafPalette = ['#88a56c', '#97b07a', '#7a9760', '#A2B488'].map(c => new THREE.Color(c));
-function ensureLeafCap(n) {
-  if (n <= leafCap) return;
-  const cap = Math.max(32, leafCap * 2, n);
-  const m = new THREE.InstancedMesh(leafGeo, leafMat, cap);
-  m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  m.castShadow = true; m.frustumCulled = false;
-  for (let i = 0; i < cap; i++) m.setColorAt(i, leafPalette[i % leafPalette.length]);
-  if (leafMesh) { scene.remove(leafMesh); leafMesh.dispose(); }
-  leafMesh = m; leafCap = cap; scene.add(m);
+const leafSets = Array.from({ length: LEAF_VARIANTS }, (_, i) => ({ geo: makeLeafGeo(), mesh: null, cap: 0, n: 0 }));
+function ensureLeafCap() {
+  const need = new Array(LEAF_VARIANTS).fill(0);
+  for (const lf of plant.leaves) need[lf.variant ?? 0]++;
+  leafSets.forEach((set, v) => {
+    if (need[v] <= set.cap) return;
+    const cap = Math.max(16, set.cap * 2, need[v]);
+    const m = new THREE.InstancedMesh(set.geo, leafMat, cap);
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    m.castShadow = true; m.frustumCulled = false;
+    for (let i = 0; i < cap; i++) m.setColorAt(i, leafPalette[(i * 7 + v * 3) % leafPalette.length]);
+    if (set.mesh) { scene.remove(set.mesh); set.mesh.dispose(); }
+    set.mesh = m; set.cap = cap; scene.add(m);
+  });
 }
 // 꽃 근처에는 잎이 나지 않게 비워 두는 길이 (꽃잎과 겹쳐 뚫리는 것 방지)
 function leafClear() { return plant.budAt >= 0 ? CFG.LEAF_FLOWER_CLEAR : 0.2; }
@@ -518,9 +523,10 @@ function addLeaf() {
     size: 0.6 + Math.random() * 0.65,          // 크기 제각각
     lift: 0.25 + Math.random() * 0.75,         // 위로 솟은 정도 제각각 (작을수록 옆으로 뻗음)
     roll: (Math.random() - 0.5) * 1.0,         // 잎면이 비틀린 정도
+    variant: Math.floor(Math.random() * LEAF_VARIANTS),
     born: clock, def: new THREE.Vector3(),
   });
-  ensureLeafCap(plant.leaves.length);
+  ensureLeafCap();
 }
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), SC = new THREE.Vector3(), POS = new THREE.Vector3();
 const XA = new THREE.Vector3(), YA = new THREE.Vector3(), ZA = new THREE.Vector3(), OUT = new THREE.Vector3();
@@ -543,7 +549,8 @@ function pushFrom(q, skipS, out, weight) {
 }
 const leafTips = [];   // 꽃잎 충돌용
 function updateLeaves(n) {
-  if (!leafMesh) return;
+  if (!plant.leaves.length) return;
+  for (const set of leafSets) set.n = 0;
   const count = plant.leaves.length;
   // 꽃도 장애물로 (봉오리/개화 크기에 맞춰)
   let flowerObs = null;
@@ -567,7 +574,7 @@ function updateLeaves(n) {
     YA.copy(OUT).addScaledVector(T, lift).normalize();   // 잎이 뻗는 방향
     const age = (clock - lf.born) / 0.45;
     const g = age >= 1 ? 1 : 1 - Math.pow(1 - Math.max(age, 0), 3) + Math.sin(Math.min(age, 1) * Math.PI) * 0.12;
-    const len = 0.56 * lf.size * g;
+    const len = LEAF_LEN * lf.size * g;
     POS.set(disp[i * 3], disp[i * 3 + 1], disp[i * 3 + 2]).addScaledVector(OUT, 0.03);
     // 닿은 곳에서 밀어내는 방향 계산 (잎 가운데·끝 두 지점)
     PUSH.set(0, 0, 0);
@@ -583,12 +590,12 @@ function updateLeaves(n) {
     Q.setFromRotationMatrix(M4);
     SC.setScalar(lf.size * g);
     M4.compose(POS, Q, SC);
-    leafMesh.setMatrixAt(k, M4);
+    const set = leafSets[lf.variant ?? 0];
+    if (set.mesh) set.mesh.setMatrixAt(set.n++, M4);
     leafTips.push(POS.x + YA.x * len * 0.6, POS.y + YA.y * len * 0.6, POS.z + YA.z * len * 0.6);
   }
   if (flowerObs) obs.pop();
-  leafMesh.count = count;
-  leafMesh.instanceMatrix.needsUpdate = true;
+  for (const set of leafSets) if (set.mesh) { set.mesh.count = set.n; set.mesh.instanceMatrix.needsUpdate = true; }
 }
 
 /* ---------- 양귀비(아이슬란드 포피) 꽃봉오리 / 꽃 ----------
@@ -1236,7 +1243,7 @@ function saveDraft() {
     localStorage.setItem(DRAFT_KEY, JSON.stringify({
       t: Date.now(), pts: plant.pts.map(v => Math.round(v * 1e4) / 1e4), s: plant.s.map(v => Math.round(v * 1e4) / 1e4), length: plant.length,
       heading: plant.heading.toArray(), touchedCeiling: plant.touchedCeiling, goalY: plant.goalY, turnUpAt: plant.turnUpAt,
-      leaves: plant.leaves.map(l => [+l.s.toFixed(3), +l.ang.toFixed(3), +l.size.toFixed(3), +(l.lift ?? 0.6).toFixed(3), +(l.roll ?? 0).toFixed(3)]),
+      leaves: plant.leaves.map(l => [+l.s.toFixed(3), +l.ang.toFixed(3), +l.size.toFixed(3), +(l.lift ?? 0.6).toFixed(3), +(l.roll ?? 0).toFixed(3), l.variant ?? 0]),
       bud: plant.budAt >= 0, bloom: plant.bloom, stepNow,
     }));
   } catch (_) {}
@@ -1249,10 +1256,10 @@ function loadDraft() {
     plant.pts = d.pts; plant.s = d.s; plant.length = d.length;
     plant.heading.fromArray(d.heading).normalize();
     plant.touchedCeiling = !!d.touchedCeiling; plant.goalY = d.goalY === -1 ? -1 : 1; plant.turnUpAt = +d.turnUpAt || 0;
-    plant.leaves = d.leaves.map(([s, ang, size, lift, roll]) => ({ s, ang, size, lift: lift ?? 0.6, roll: roll ?? 0, born: -10, def: new THREE.Vector3() }));
+    plant.leaves = d.leaves.map(([s, ang, size, lift, roll, variant], k) => ({ s, ang, size, lift: lift ?? 0.6, roll: roll ?? 0, variant: (variant ?? k) % LEAF_VARIANTS, born: -10, def: new THREE.Vector3() }));
     plant.budAt = d.bud ? -10 : -1; plant.bloom = Math.min(1, Math.max(0, +d.bloom || 0));
     stepNow = d.stepNow || CFG.STEP;
-    if (plant.leaves.length) ensureLeafCap(plant.leaves.length);
+    if (plant.leaves.length) ensureLeafCap();
     return true;
   } catch (_) { return false; }
 }
