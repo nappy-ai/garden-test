@@ -171,7 +171,7 @@ const CFG = {
   BLOOM_SPEED: 0.35,
   LEAF_FLOWER_CLEAR: 1.1,
   LEAF_TRIES: 3,
-  PRINT_STEPS: 7, PRINT_STEP_MS: 230, PRINT_PAUSE_MS: 130, PRINT_VOLUME: 0.07, PRINT_DROP_PX: 36,   // 사진 출력 연출 (칸 수·속도·소리 크기)
+  PRINT_STEPS: 7, PRINT_STEP_MS: 230, PRINT_PAUSE_MS: 130, PRINT_VOLUME: 0.07, PRINT_DROP_PX: 36, PHOTO_SCALE: 1,   // PHOTO_SCALE: 폴라로이드 크기 배율   // 사진 출력 연출 (칸 수·속도·소리 크기)
   FLOWER_EDGE: 0.85,
   CEIL_PAD: 0.05, CEIL_SENSE: 0.35, FLOWER_CEIL: 0.25,   // 천장: 붙는 거리 / 알아채는 거리 / 꽃이 있을 때 여유    // 꽃이 화면 가장자리에서 떨어져 있는 거리
   FLOWER_AVOID: 0.9,    // 꽃이 예전 줄기와 이 거리 안으로 들어가지 않게 피함        // 잎 위치 후보 수 (클수록 일정한 간격, 작을수록 자유분방)
@@ -1138,7 +1138,7 @@ async function printPhoto(pol) {
   const roomH = innerHeight - slotY - (wide ? 175 : 210) - CFG.PRINT_DROP_PX;   // 아래 버튼 자리 남기기 (넓은 화면은 버튼이 한 줄이라 덜 남김)
   // 사진 크기를 먼저 정하고, 프린터 입구(가운데 검은 틈)가 사진보다 넉넉히 넓도록 프린터를 맞춰 늘림
   const maxPrinter = Math.min(innerWidth * 0.94, wide ? 760 : 420);
-  const w = Math.min(innerWidth * (wide ? 0.6 : 0.74), roomH / ratio, maxPrinter * SLOT_RATIO - 24);
+  const w = Math.min(innerWidth * (wide ? 0.5 : 0.66), roomH / ratio * (wide ? 0.82 : 1), maxPrinter * SLOT_RATIO - 24) * CFG.PHOTO_SCALE;
   const needW = Math.max(pr.width, (w + 24) / SLOT_RATIO);
   if (needW > pr.width + 1) { printer.style.width = needW + 'px'; await wait(380); }
   out.style.top = slotY + 'px';
