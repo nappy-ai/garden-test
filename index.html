@@ -208,6 +208,8 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDraw
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false;   // 성능: 식물 모양이 바뀔 때만 그림자를 다시 계산
+renderer.shadowMap.needsUpdate = true;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
@@ -399,8 +401,9 @@ function computeDisplay(bend) {
     let x = disp[i * 3 - 3] + dx * c + cx * sn + ax * dot * (1 - c);
     let y = disp[i * 3 - 2] + dy * c + cy * sn;
     let z = disp[i * 3 - 1] + dz * c + cz * sn + az * dot * (1 - c);
-    const q = clampInside({ x, y, z });
-    disp[i * 3] = q.x; disp[i * 3 + 1] = q.y; disp[i * 3 + 2] = q.z;
+    const r = Math.hypot(x, z);
+    if (r > LIM.r) { x *= LIM.r / r; z *= LIM.r / r; }
+    disp[i * 3] = x; disp[i * 3 + 1] = y < LIM.yMin ? LIM.yMin : y > LIM.yMax ? LIM.yMax : y; disp[i * 3 + 2] = z;
   }
   return n;
 }
@@ -421,7 +424,7 @@ const RAD = 8;
 let stemCap = 0, stemGeo, stemPos, stemNor;
 const stemMat = new THREE.MeshStandardMaterial({ color: '#5f7a4b', roughness: 0.55 });
 const stem = new THREE.Mesh(new THREE.BufferGeometry(), stemMat);
-stem.castShadow = true; stem.receiveShadow = true; scene.add(stem);
+stem.castShadow = true; stem.frustumCulled = false; scene.add(stem);
 function ensureStemCap(n) {
   if (n <= stemCap) return;
   stemCap = Math.ceil(n * 1.5) + 64;
@@ -462,7 +465,6 @@ function buildStem(n) {
   stemGeo.attributes.position.needsUpdate = true;
   stemGeo.attributes.normal.needsUpdate = true;
   stemGeo.setDrawRange(0, Math.max(0, n - 1) * RAD * 6);
-  stemGeo.computeBoundingSphere();
 }
 const tipCap = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 8), stemMat);
 tipCap.castShadow = true; scene.add(tipCap);
@@ -491,7 +493,7 @@ function ensureLeafCap(n) {
   const cap = Math.max(32, leafCap * 2, n);
   const m = new THREE.InstancedMesh(leafGeo, leafMat, cap);
   m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false;
+  m.castShadow = true; m.frustumCulled = false;
   for (let i = 0; i < cap; i++) m.setColorAt(i, leafPalette[i % leafPalette.length]);
   if (leafMesh) { scene.remove(leafMesh); leafMesh.dispose(); }
   leafMesh = m; leafCap = cap; scene.add(m);
@@ -528,7 +530,7 @@ const XA = new THREE.Vector3(), YA = new THREE.Vector3(), ZA = new THREE.Vector3
 const obs = [];   // {x,y,z,r,s}
 function buildObstacles(n) {
   obs.length = 0;
-  const stride = Math.max(1, Math.floor(n / 260));
+  const stride = Math.max(1, Math.floor(n / 160));
   for (let i = 0; i < n; i += stride) obs.push({ x: disp[i * 3], y: disp[i * 3 + 1], z: disp[i * 3 + 2], r: 0.07, s: plant.s[i], kind: 0 });
 }
 const OQ = new THREE.Vector3(), PUSH = new THREE.Vector3(), TIPP = new THREE.Vector3();
@@ -1029,6 +1031,17 @@ function updateDebug(dt) {
 
 /* ---------- 메인 루프 ---------- */
 let clock = 0, last = performance.now();
+const perf = { geoKey: '', n: 1, settleUntil: 0, leafCount: -1, flowerKey: '', acc: 0, frames: 0, pr: Math.min(devicePixelRatio, 2) };
+// 버벅이면 화면 해상도를 조금씩 낮춤 (2초 평균 45fps 미만일 때, 최저 1.25배)
+function adaptQuality(dt) {
+  perf.acc += dt; perf.frames++;
+  if (perf.acc < 2) return;
+  const fps = perf.frames / perf.acc; perf.acc = 0; perf.frames = 0;
+  if (fps < 45 && perf.pr > 1.25 && running && !frozen) {
+    perf.pr = Math.max(1.25, perf.pr - 0.25);
+    renderer.setPixelRatio(perf.pr); renderer.setSize(innerWidth, innerHeight, false);
+  }
+}
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now; clock += dt;
   if (!frozen && running) {
@@ -1045,15 +1058,28 @@ function frame(now) {
     st.look = ema(st.look, looking ? 1 : 0, dt, looking ? CFG.LOOK_TAU : CFG.LOOK_BACK_TAU);   // 고개를 바로 세우면 0으로 돌아옴
     plant.tiltSteer = st.bend / Math.max(CFG.TILT_GAIN, 1e-3);
   }
-  const n = computeDisplay(st.bend);
-  buildStem(n);
-  tipCap.position.set(disp[(n - 1) * 3], disp[(n - 1) * 3 + 1], disp[(n - 1) * 3 + 2]);
-  buildObstacles(n);
-  updateLeaves(n);
+  // 성능: 줄기 모양(길이·고개 휨·보는 방향)이 바뀐 프레임에만 줄기·잎을 다시 계산
+  const geoKey = `${plant.s.length}|${plant.length.toFixed(3)}|${st.bend.toFixed(4)}|${bendAxis.x.toFixed(3)}|${bendAxis.z.toFixed(3)}`;
+  const geoChanged = geoKey !== perf.geoKey;
+  if (geoChanged) {
+    perf.geoKey = geoKey;
+    perf.n = computeDisplay(st.bend);
+    buildStem(perf.n);
+    tipCap.position.set(disp[(perf.n - 1) * 3], disp[(perf.n - 1) * 3 + 1], disp[(perf.n - 1) * 3 + 2]);
+    buildObstacles(perf.n);
+    perf.settleUntil = clock + 1.2;          // 잎이 휘었다 자리 잡는 시간
+  }
+  const n = perf.n;
+  const lastLeaf = plant.leaves[plant.leaves.length - 1];
+  const leavesBusy = geoChanged || clock < perf.settleUntil || plant.leaves.length !== perf.leafCount || (lastLeaf && clock - lastLeaf.born < 0.6);
+  if (leavesBusy) { updateLeaves(n); perf.leafCount = plant.leaves.length; }
   updateFlower(n);
+  const flowerKey = plant.budAt < 0 ? 'none' : `${plant.bloom.toFixed(3)}|${st.look.toFixed(3)}|${(clock - plant.budAt < 0.8) ? clock.toFixed(2) : 'in'}`;
+  if (geoChanged || leavesBusy || flowerKey !== perf.flowerKey) { renderer.shadowMap.needsUpdate = true; perf.flowerKey = flowerKey; }
   placeCamera(clock);
   renderer.render(scene, cam);
   updateGuide(); updateDebug(dt);
+  adaptQuality(dt);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -1067,7 +1093,7 @@ function saveDraft() {
   if (discarding || frozen || plant.s.length < 2) return;
   try {
     localStorage.setItem(DRAFT_KEY, JSON.stringify({
-      t: Date.now(), pts: plant.pts.map(v => +v.toFixed(4)), s: plant.s.map(v => +v.toFixed(4)), length: plant.length,
+      t: Date.now(), pts: plant.pts.map(v => Math.round(v * 1e4) / 1e4), s: plant.s.map(v => Math.round(v * 1e4) / 1e4), length: plant.length,
       heading: plant.heading.toArray(), touchedCeiling: plant.touchedCeiling, goalY: plant.goalY, turnUpAt: plant.turnUpAt,
       leaves: plant.leaves.map(l => [+l.s.toFixed(3), +l.ang.toFixed(3), +l.size.toFixed(3), +(l.lift ?? 0.6).toFixed(3), +(l.roll ?? 0).toFixed(3)]),
       bud: plant.budAt >= 0, bloom: plant.bloom, stepNow,
@@ -1095,7 +1121,12 @@ if (loadDraft()) {
   $('newBtn').hidden = false;
 }
 $('newBtn').onclick = () => { discarding = true; clearDraft(); location.reload(); };
-setInterval(() => { if (running && !frozen) saveDraft(); }, 2000);
+let draftKey = '';
+setInterval(() => {
+  if (!running || frozen) return;
+  const k = `${plant.s.length}|${plant.length.toFixed(2)}|${plant.leaves.length}|${plant.bloom.toFixed(2)}`;
+  if (k !== draftKey) { draftKey = k; saveDraft(); }   // 바뀐 게 있을 때만 저장
+}, 3000);
 addEventListener('pagehide', saveDraft);
 document.addEventListener('visibilitychange', async () => {
   if (document.hidden) { saveDraft(); face.present = false; return; }
