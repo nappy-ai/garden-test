@@ -20,18 +20,18 @@ html,body{height:100%;background:var(--cream);color:var(--ink);overflow:hidden;
   -webkit-user-select:none;user-select:none;overscroll-behavior:none;word-break:keep-all}
 #stage{position:fixed;inset:0;display:block;width:100%;height:100%;touch-action:none}
 
-.top{position:fixed;left:0;right:0;top:0;padding:calc(var(--sat) + 14px) 18px 0;display:flex;align-items:flex-start;justify-content:space-between;pointer-events:none}
+.top{position:fixed;left:0;right:0;top:0;padding:calc(var(--sat) + 12px) 14px 0 18px;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;pointer-events:none}
+.topLeft{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:10px}
 .brand{font-family:"Cormorant Garamond",serif;font-style:italic;font-size:21px;line-height:1.1;color:var(--green);letter-spacing:.01em}
 .brand small{display:block;font-style:normal;font-size:11px;color:rgba(64,84,58,.6);letter-spacing:.12em;margin-top:2px}
-.chip{white-space:nowrap;flex:none;pointer-events:auto;border:1px solid var(--line);background:rgba(244,241,232,.8);color:var(--green);font-size:12px;padding:6px 10px;border-radius:999px}
 
-.bottom{position:fixed;left:0;right:0;bottom:0;padding:0 14px calc(var(--sab) + 14px);display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:end}
-.cam{width:78px;height:104px;border-radius:14px;overflow:hidden;background:#e7e2d3;border:1px solid var(--line);position:relative}
+.bottom{position:fixed;left:0;right:0;bottom:0;padding:0 24px calc(var(--sab) + 16px);display:flex;justify-content:center}
+.cam{flex:none;width:70px;height:94px;border-radius:14px;overflow:hidden;background:#e7e2d3;border:1px solid var(--line);position:relative}
 .cam video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);display:block}
 .cam .dot{position:absolute;left:6px;top:6px;width:8px;height:8px;border-radius:50%;background:#c9c2ad}
 .cam .dot.on{background:#7fa35f;box-shadow:0 0 0 3px rgba(127,163,95,.25)}
-.guide{align-self:center;font-size:13.5px;line-height:1.45;color:var(--green);background:rgba(244,241,232,.86);border:1px solid var(--line);border-radius:14px;padding:9px 12px;min-height:44px;display:flex;align-items:center}
-.rec{height:56px;padding:0 20px;border-radius:999px;border:0;background:var(--green);color:var(--cream);font-size:15px;font-weight:600;letter-spacing:.02em}
+.guide{font-size:15px;font-weight:500;line-height:1.45;color:var(--green);background:rgba(255,253,247,.92);border:1px solid rgba(64,84,58,.18);border-radius:14px;padding:9px 13px;box-shadow:0 2px 10px rgba(64,60,40,.06);max-width:100%}
+.rec{height:56px;width:min(100%,320px);padding:0 20px;border-radius:999px;border:0;background:var(--green);color:var(--cream);font-size:15px;font-weight:600;letter-spacing:.02em}
 .rec:disabled{opacity:.4}
 
 .overlay{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:32px 28px calc(var(--sab) + 32px);text-align:center;background:rgba(244,241,232,.9);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
@@ -75,15 +75,8 @@ html,body{height:100%;background:var(--cream);color:var(--ink);overflow:hidden;
 .spinner{width:28px;height:28px;border-radius:50%;border:3px solid rgba(64,84,58,.15);border-top-color:var(--green);animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 
-.rotHint{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sab) + 132px);font-size:12.5px;color:rgba(64,84,58,.75);background:rgba(244,241,232,.8);padding:6px 12px;border-radius:999px;white-space:nowrap;pointer-events:none;transition:opacity .6s}
+.rotHint{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sab) + 84px);font-size:12.5px;color:rgba(64,84,58,.75);background:rgba(244,241,232,.8);padding:6px 12px;border-radius:999px;white-space:nowrap;pointer-events:none;transition:opacity .6s}
 .rotHint.gone{opacity:0}
-.debug{font-size:10.5px !important;position:fixed;right:10px;top:calc(var(--sat) + 108px);width:150px;pointer-events:none;opacity:.85;background:rgba(244,241,232,.75);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:11.5px;color:var(--green)}
-.debug[hidden]{display:none}
-.debug .row{display:grid;grid-template-columns:42px 1fr 30px;gap:6px;align-items:center;margin:3px 0}
-.debug .bar{height:6px;background:rgba(64,84,58,.12);border-radius:3px;overflow:hidden}
-.debug .bar i{display:block;height:100%;width:0;background:var(--sage)}
-.debug .bar i.on{background:var(--green)}
-.debug .meta{white-space:pre-line;margin-top:6px;border-top:1px solid var(--line);padding-top:6px;line-height:1.6}
 </style>
 </head>
 <body>
@@ -93,24 +86,16 @@ html,body{height:100%;background:var(--cream);color:var(--ink);overflow:hidden;
 <div class="printer" id="printer" aria-hidden="true"><span class="led" id="led"></span><span class="slot"></span></div>
 
 <div class="top">
-  <div class="brand">Garden of Expressions<small>DAISY · TEST</small></div>
-  <button class="chip" id="dbgBtn" type="button">인식값</button>
-</div>
-
-<div class="debug" id="debug" hidden>
-  <div class="row"><span>미소</span><span class="bar"><i id="bSmile"></i></span><span id="vSmile">0</span></div>
-  <div class="row"><span>입 벌림</span><span class="bar"><i id="bJaw"></i></span><span id="vJaw">0</span></div>
-  <div class="row"><span>눈 감음</span><span class="bar"><i id="bBlink"></i></span><span id="vBlink">0</span></div>
-  <div class="row"><span>휘파람</span><span class="bar"><i id="bPucker"></i></span><span id="vPucker">0</span></div>
-  <div class="row"><span>기울기</span><span class="bar"><i id="bRoll"></i></span><span id="vRoll">0°</span></div>
-  <div class="meta" id="meta"></div>
+  <div class="topLeft">
+    <div class="brand">Garden of Expressions<small>DAISY · TEST</small></div>
+    <div class="guide" id="guide">카메라를 켜면 시작해요.</div>
+  </div>
+  <div class="cam"><video id="video" playsinline muted autoplay></video><span class="dot" id="camDot"></span></div>
 </div>
 
 <div class="rotHint" id="rotHint">← 화면을 밀어 식물을 돌려 보세요 →</div>
 
 <div class="bottom">
-  <div class="cam"><video id="video" playsinline muted autoplay></video><span class="dot" id="camDot"></span></div>
-  <div class="guide" id="guide">카메라를 켜면 시작해요.</div>
   <button class="rec" id="recBtn" type="button" disabled>기록하기</button>
 </div>
 
@@ -239,6 +224,16 @@ scene.add(fill);
    - 천장 = 화면 위쪽(제목 아래), 바닥 = 아래 버튼 영역 위
    - 좌우 벽 = 화면 양옆. 360도 돌려도 똑같이 맞도록 공간을 원기둥으로 잡음 (지름 = 화면 너비) */
 const SCREEN = { top: 0.11, bottom: 0.80 };   // 화면 높이 대비: 식물 영역 위·아래 경계
+// 위쪽 안내 문구·얼굴 화면 아래부터, 기록하기 버튼 위까지를 식물 영역으로 (문구가 두 줄일 때 기준)
+{
+  const g = document.getElementById('guide'), keep = g.textContent;
+  g.textContent = '웃으면 계속 자라요. 휘파람을 불면 꽃이 나를 봐요.';
+  const tb = Math.max(g.getBoundingClientRect().bottom, document.querySelector('.cam').getBoundingClientRect().bottom);
+  g.textContent = keep;
+  const rb = document.getElementById('recBtn').getBoundingClientRect().top;
+  SCREEN.top = Math.min(0.3, (tb + 12) / innerHeight);
+  SCREEN.bottom = Math.max(SCREEN.top + 0.4, (rb - 40) / innerHeight);
+}
 const size0 = { w: innerWidth, h: innerHeight };
 const BOX = { H: CFG.BOX_H };
 {
@@ -876,7 +871,7 @@ $('recBtn').onclick = async () => {
   $('printer').classList.add('on');
   const appear = wait(600);        // 프린터가 내려오는 동안 사진을 만듦
   $('led').classList.add('busy');
-  $('rotHint')?.classList.add('gone'); $('debug').hidden = true;
+  $('rotHint')?.classList.add('gone');
   try { polaroid = await makePolaroid(); } catch (_) { polaroid = null; }
   stopCamera();
   await appear;
@@ -992,7 +987,6 @@ $('saveBtn').onclick = async () => {
 };
 let discarding = false;   // '새로 심기'를 눌렀으면 떠나는 순간 다시 저장하지 않음
 $('againBtn').onclick = () => { discarding = true; clearDraft(); location.reload(); };
-$('dbgBtn').onclick = () => { $('debug').hidden = !$('debug').hidden; };
 if (/KAKAOTALK|Instagram|FBAN|FBAV|Line\/|NAVER\(inapp|DaumApps/i.test(navigator.userAgent)) show('inappNote');
 if (SIM) { $('startBtn').textContent = '시뮬레이션으로 시작 (S·O·B·W·←→)'; }
 
@@ -1008,27 +1002,6 @@ function updateGuide() {
   else { key = 'free'; text = '웃으면 계속 자라요. 휘파람을 불면 꽃이 나를 봐요.'; }
   if (key !== guideKey) { guideKey = key; $('guide').textContent = text; }
 }
-function setBar(id, vid, v, on, label) {
-  $(id).style.width = (Math.max(0, Math.min(1, v)) * 100).toFixed(0) + '%';
-  $(id).classList.toggle('on', !!on);
-  $(vid).textContent = label ?? v.toFixed(2);
-}
-let fpsAcc = 0, fpsN = 0, fps = 0;
-const peak = { smile: 0, jaw: 0, t: 0 };
-function updateDebug(dt) {
-  fpsAcc += dt; fpsN++; if (fpsAcc > 0.5) { fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0; }
-  peak.t += dt; if (peak.t > 3) { peak.t = 0; peak.smile *= 0.5; peak.jaw *= 0.5; }
-  peak.smile = Math.max(peak.smile, face.smile); peak.jaw = Math.max(peak.jaw, face.jaw);
-  if ($('debug').hidden) return;
-  setBar('bSmile', 'vSmile', face.smile, st.smileOn);
-  setBar('bJaw', 'vJaw', face.jaw, st.jawOn);
-  setBar('bBlink', 'vBlink', face.blink, st.eyesClosed);
-  const deg = THREE.MathUtils.radToDeg(face.roll);
-  setBar('bPucker', 'vPucker', face.pucker, st.puckerOn);
-  setBar('bRoll', 'vRoll', Math.abs(deg) / 40, Math.abs(deg) > CFG.ROLL_DEADZONE_DEG, deg.toFixed(0) + '°');
-  $('meta').textContent = `최근 최고 · 미소 ${peak.smile.toFixed(2)} · 입 ${peak.jaw.toFixed(2)}\n줄기 ${plant.length.toFixed(1)} · 잎 ${plant.leaves.length} · 개화 ${(plant.bloom * 100).toFixed(0)}% · 점 ${plant.s.length} · ${fps.toFixed(0)}fps`;
-}
-
 /* ---------- 메인 루프 ---------- */
 let clock = 0, last = performance.now();
 const perf = { geoKey: '', n: 1, settleUntil: 0, leafCount: -1, flowerKey: '', acc: 0, frames: 0, pr: Math.min(devicePixelRatio, 2) };
@@ -1078,7 +1051,7 @@ function frame(now) {
   if (geoChanged || leavesBusy || flowerKey !== perf.flowerKey) { renderer.shadowMap.needsUpdate = true; perf.flowerKey = flowerKey; }
   placeCamera(clock);
   renderer.render(scene, cam);
-  updateGuide(); updateDebug(dt);
+  updateGuide();
   adaptQuality(dt);
   requestAnimationFrame(frame);
 }
