@@ -240,7 +240,8 @@ const SCREEN = { top: 0.11, bottom: 0.80 };   // 화면 높이 대비: 식물 �
 const size0 = { w: innerWidth, h: innerHeight };
 const BOX = { H: CFG.BOX_H };
 {
-  const asp = size0.w / size0.h, frac = SCREEN.bottom - SCREEN.top;
+  // PC처럼 가로로 넓은 화면에서도 식물 공간은 휴대폰 비율(세로형)로 가운데에만 둠
+  const asp = Math.min(size0.w / size0.h, 0.62), frac = SCREEN.bottom - SCREEN.top;
   const vh = BOX.H * Math.cos(PITCH) / (frac - 0.94 * asp * Math.sin(PITCH));
   BOX.R = 0.47 * vh * asp;
 }
@@ -1031,13 +1032,15 @@ async function makePolaroid() {
   renderer.setSize(w, h, false);
   renderer.render(scene, cam);
   const src = renderer.domElement;
-  const sy = Math.round(src.height * (SCREEN.top - 0.025)), sh = Math.round(src.height * (SCREEN.bottom - SCREEN.top + 0.04)), sw = src.width;
+  const sy = Math.round(src.height * (SCREEN.top - 0.025)), sh = Math.round(src.height * (SCREEN.bottom - SCREEN.top + 0.04));
+  // 사진은 항상 세로로 긴 비율: 화면이 넓으면 식물이 있는 가운데만 잘라 씀
+  const sw = Math.min(src.width, Math.round(sh * 0.74)), sx = Math.round((src.width - sw) / 2);
   // 2) 폴라로이드 틀에 배치
   const W = 1200, pad = 64, pw = W - pad * 2, ph = Math.round(pw * sh / sw), foot = 250, H = pad + ph + foot;
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d');
   g.fillStyle = '#FBFAF6'; g.fillRect(0, 0, W, H);
-  g.drawImage(src, 0, sy, sw, sh, pad, pad, pw, ph);
+  g.drawImage(src, sx, sy, sw, sh, pad, pad, pw, ph);
   g.strokeStyle = 'rgba(64,84,58,.10)'; g.lineWidth = 2; g.strokeRect(pad, pad, pw, ph);
   renderer.setPixelRatio(prevPR); renderer.setSize(w, h, false);
   try { await document.fonts.load('italic 500 70px "Cormorant Garamond"'); } catch (_) {}
@@ -1209,7 +1212,7 @@ function adaptQuality(dt) {
   }
 }
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now; clock += dt;
+  const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; clock += dt;   // 첫 프레임 시간이 거꾸로 잡혀도 음수가 되지 않게
   if (!frozen && running) {
     if (SIM) simInput(); else detect(now);
     if (!SIM && face.present && now - face.lastSeen > 400) face.present = false;
