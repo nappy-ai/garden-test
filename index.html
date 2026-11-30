@@ -42,18 +42,19 @@ html,body{height:100%;background:var(--cream);color:var(--ink);overflow:hidden;
 .overlay .note{font-size:12.5px;color:#7a8273}
 .btn{height:52px;min-width:220px;padding:0 24px;border-radius:999px;border:0;background:var(--green);color:var(--cream);font-size:16px;font-weight:600}
 .btn.ghost{background:transparent;color:var(--green);border:1px solid var(--green)}
-.doneBtns{display:flex;flex-direction:column;gap:10px;align-items:center}
+.doneBtns{display:flex;flex-direction:row;gap:10px;justify-content:center;width:100%;max-width:440px}
+.doneBtns .btn{flex:1;min-width:0;padding:0 12px}
+.doneText{display:flex;flex-direction:column;align-items:center;gap:4px}   /* 타이틀+설명은 한 묶음 */
 /* PC 같은 넓은 화면: 프린터·폴라로이드를 크게, 버튼은 가로로 나란히 */
 @media (min-width:700px) and (min-aspect-ratio:4/5){
   .printer{width:min(46vw,560px)}
-  .doneBtns{flex-direction:row;gap:12px}
-  .doneBtns .btn{min-width:200px}
-  .donePanel{gap:8px;padding-bottom:calc(var(--sab) + 24px)}
+  .doneBtns{gap:12px}
+  .donePanel{padding-bottom:calc(var(--sab) + 24px)}
 }
 /* 프린터 입구 */
 .printer{position:fixed;z-index:40;left:50%;transform:translateX(-50%);top:calc(var(--sat) + 70px);width:min(82vw,340px);height:28px;border-radius:14px;
   background:linear-gradient(#efebdf,#e3ddcc);box-shadow:inset 0 1px 0 rgba(255,255,255,.8),inset 0 -1px 0 rgba(64,60,40,.08),0 3px 8px rgba(64,60,40,.10);display:flex;align-items:center;justify-content:center;pointer-events:none;
-  opacity:0;margin-top:-18px;transition:opacity .45s ease,margin-top .55s cubic-bezier(.2,.9,.3,1.2),width .35s ease}
+  opacity:0;margin-top:-18px;transition:opacity .45s ease,margin-top .55s cubic-bezier(.2,.9,.3,1.2)}
 .printer.on{opacity:1;margin-top:0}   /* 키우는 동안엔 숨김 → 기록하기를 누르면 내려옴 */
 .printer .slot{width:78%;height:7px;border-radius:4px;background:#26301f;box-shadow:inset 0 2px 3px rgba(0,0,0,.55),0 1px 0 rgba(255,255,255,.7)}
 .printer .led{position:absolute;left:11px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:#a9b79a;box-shadow:0 0 0 2px rgba(255,255,255,.5)}
@@ -72,7 +73,7 @@ html,body{height:100%;background:var(--cream);color:var(--ink);overflow:hidden;
 .printOut.free::before{opacity:0}
 .paper{will-change:transform;transform:translateY(-101%)}
 .paper img{display:block;width:100%;height:auto;box-shadow:0 10px 22px rgba(64,60,40,.16),0 1px 3px rgba(64,60,40,.12);-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
-.donePanel{position:fixed;z-index:35;left:0;right:0;bottom:0;padding:0 24px calc(var(--sab) + 20px);display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;opacity:0;transform:translateY(12px);transition:opacity .5s,transform .5s}
+.donePanel{position:fixed;z-index:35;left:0;right:0;bottom:0;padding:0 24px calc(var(--sab) + 20px);display:flex;flex-direction:column;align-items:center;gap:20px;text-align:center;opacity:0;transform:translateY(12px);transition:opacity .5s,transform .5s}
 .donePanel[hidden]{display:none}
 .donePanel.on{opacity:1;transform:none}
 .donePanel h2{font-size:19px;font-weight:600;color:var(--green)}
@@ -129,8 +130,10 @@ html,body{height:100%;background:var(--cream);color:var(--ink);overflow:hidden;
 <div class="dim" id="dim"></div>
 <div class="printOut" id="printOut" hidden><div class="paper" id="paper"></div></div>
 <div class="donePanel" id="donePanel" hidden>
-  <h2>기록이 완료되었어요!</h2>
-  <p class="note">이미지를 길게 눌러도 저장할 수 있어요.</p>
+  <div class="doneText">
+    <h2>기록이 완료되었어요!</h2>
+    <p class="note">이미지를 길게 눌러도 저장할 수 있어요.</p>
+  </div>
   <div class="doneBtns">
     <button class="btn" id="saveBtn" type="button" disabled>사진 저장하기</button>
     <button class="btn ghost" id="againBtn" type="button">새로 심기</button>
@@ -156,7 +159,8 @@ const CFG = {
   SMILE_ON: 0.15, SMILE_OFF: 0.08,   // 자연스러운 미소 기준 (실기기 1차 조정)
   SMILE_FULL: 0.50,                   // 이 값 이상이면 최대 속도로 성장
   JAW_ON: 0.30,   JAW_OFF: 0.18,
-  PUCKER_ON: 0.45, PUCKER_OFF: 0.25,
+  PUCKER_ON: 0.5, PUCKER_OFF: 0.35,     // 휘파람(입술 오므리기) 절대값 기준
+  PUCKER_REL_ON: 0.22, PUCKER_REL_OFF: 0.12, PUCKER_BASE_TAU: 5,   // 내 평소(무표정) 입 모양보다 이만큼 더 오므려야 인정
   LOOK_HOLD_MS: 250,
   LOOK_DELAY_MS: 500,                 // 휘파람을 이만큼 불어야 쳐다보기 시작                 // 휘파람을 멈춘 뒤에도 이만큼은 계속 쳐다봄  // 입술 오므리기(휘파람) → 꽃이 나를 쳐다봄
   LOOK_TAU: 0.3, LOOK_BACK_TAU: 0.3,  // 쳐다보는 속도 / 원래대로 돌아가는 속도 (천천히)                      // 쳐다보는/돌아가는 속도 (초)
@@ -171,7 +175,8 @@ const CFG = {
   BLOOM_SPEED: 0.35,
   LEAF_FLOWER_CLEAR: 1.1,
   LEAF_TRIES: 3,
-  PRINT_STEPS: 7, PRINT_STEP_MS: 230, PRINT_PAUSE_MS: 130, PRINT_VOLUME: 0.07, PRINT_DROP_PX: 36, PHOTO_SCALE: 1,   // PHOTO_SCALE: 폴라로이드 크기 배율   // 사진 출력 연출 (칸 수·속도·소리 크기)
+  PRINT_STEPS: 7, PRINT_STEP_MS: 230, PRINT_PAUSE_MS: 130, PRINT_VOLUME: 0.07, PRINT_DROP_PX: 36, PHOTO_SCALE: 1, PHOTO_GAP: 44,   // PHOTO_GAP: 폴라로이드와 완료 문구 사이 간격(px)
+    // PHOTO_SCALE: 폴라로이드 크기 배율   // 사진 출력 연출 (칸 수·속도·소리 크기)
   FLOWER_EDGE: 0.85,
   CEIL_PAD: 0.05, CEIL_SENSE: 0.35, FLOWER_CEIL: 0.25,   // 천장: 붙는 거리 / 알아채는 거리 / 꽃이 있을 때 여유    // 꽃이 화면 가장자리에서 떨어져 있는 거리
   FLOWER_AVOID: 0.9,    // 꽃이 예전 줄기와 이 거리 안으로 들어가지 않게 피함        // 잎 위치 후보 수 (클수록 일정한 간격, 작을수록 자유분방)
@@ -996,8 +1001,12 @@ function applyFace(dt, nowMs) {
   else if (st.jawOn && face.jaw < CFG.JAW_OFF) st.jawOn = false;
   // 입술 오므리기(휘파람) → 꽃이 나를 쳐다봄 (멈추면 원래대로)
   face.pucker = ema(face.pucker, face.rawPucker, dt, CFG.TAU_FACE);
-  if (!st.puckerOn && face.pucker > CFG.PUCKER_ON) st.puckerOn = true;
-  else if (st.puckerOn && face.pucker < CFG.PUCKER_OFF) st.puckerOn = false;
+  // 사람마다 무표정일 때도 입술이 조금 오므려져 보여서, 평소 값을 기준으로 '더 오므렸는지'를 봄
+  if (face.puckerBase == null) face.puckerBase = face.rawPucker;
+  if (!st.puckerOn) face.puckerBase = ema(face.puckerBase, face.rawPucker, dt, CFG.PUCKER_BASE_TAU);
+  const pRel = face.pucker - face.puckerBase;
+  if (!st.puckerOn && face.pucker > CFG.PUCKER_ON && pRel > CFG.PUCKER_REL_ON && face.smile < 0.3 && face.jaw < 0.35) st.puckerOn = true;
+  else if (st.puckerOn && (face.pucker < CFG.PUCKER_OFF || pRel < CFG.PUCKER_REL_OFF)) st.puckerOn = false;
   if (st.jawOn && plant.budAt >= 0) {
     const k = THREE.MathUtils.clamp((face.jaw - CFG.JAW_OFF) / (0.8 - CFG.JAW_OFF), 0.25, 1);
     plant.bloom = Math.min(1, plant.bloom + CFG.BLOOM_SPEED * k * dt);
@@ -1071,6 +1080,7 @@ $('recBtn').onclick = async () => {
   $('guide').textContent = '기록했어요. 이 모습 그대로 멈췄어요.';
   motor.unlock();                 // 소리는 버튼을 누른 순간에만 켤 수 있어서 여기서 준비
   $('dim').classList.add('on');
+  planPrint();
   $('printer').classList.add('on');
   const appear = wait(600);        // 프린터가 내려오는 동안 사진을 만듦
   $('led').classList.add('busy');
@@ -1126,21 +1136,30 @@ function tween(ms, fn) {
     requestAnimationFrame(step);
   });
 }
+/* 사진 크기와 프린터 폭을 '프린터가 나타나기 전에' 미리 정함 → 입구가 늘었다 줄었다 하지 않고 처음부터 맞는 크기로 보임 */
+let printLayout = null;
+function planPrint() {
+  const printer = $('printer');
+  // 폴라로이드 비율은 makePolaroid와 같은 계산 (화면 크기로 미리 알 수 있음)
+  const src = renderer.domElement;
+  const sh = src.height * (SCREEN.bottom - SCREEN.top + 0.04), sw = Math.min(src.width, sh * 0.74);
+  const pw = 1200 - 128, ratio = (64 + pw * sh / sw + 250) / 1200;
+  const pr = printer.getBoundingClientRect();
+  const slotY = pr.top + 18 + pr.height / 2;            // 숨겨진 동안은 18px 위에 있으므로 내려온 뒤 위치로 계산
+  const wide = matchMedia('(min-width: 700px) and (min-aspect-ratio: 4/5)').matches;   // PC 같은 넓은 화면
+  const dp = $('donePanel'); dp.hidden = false; const panelH = dp.offsetHeight; dp.hidden = true;   // 완료 문구+버튼 영역 높이
+  const roomH = innerHeight - slotY - panelH - CFG.PHOTO_GAP - CFG.PRINT_DROP_PX;
+  const maxPrinter = Math.min(innerWidth * 0.94, wide ? 760 : 420);
+  const w = Math.min(innerWidth * (wide ? 0.5 : 0.66), roomH / ratio * (wide ? 0.82 : 1), maxPrinter * SLOT_RATIO - 24) * CFG.PHOTO_SCALE;
+  printer.style.width = Math.max((w + 24) / SLOT_RATIO, Math.min(innerWidth * 0.82, 340)) + 'px';   // 입구가 사진보다 넉넉하게
+  printLayout = { w, slotY };
+}
 async function printPhoto(pol) {
   const printer = $('printer'), out = $('printOut'), paper = $('paper');
   if (!pol) { out.hidden = true; return; }
   const img = new Image(); img.src = pol.url; img.alt = '내가 기록한 식물';
   await img.decode().catch(() => {});
-  const ratio = (img.naturalHeight || 5) / (img.naturalWidth || 3);
-  const pr = printer.getBoundingClientRect();
-  const slotY = pr.top + pr.height / 2;
-  const wide = matchMedia('(min-width: 700px) and (min-aspect-ratio: 4/5)').matches;   // PC 같은 넓은 화면
-  const roomH = innerHeight - slotY - (wide ? 175 : 210) - CFG.PRINT_DROP_PX;   // 아래 버튼 자리 남기기 (넓은 화면은 버튼이 한 줄이라 덜 남김)
-  // 사진 크기를 먼저 정하고, 프린터 입구(가운데 검은 틈)가 사진보다 넉넉히 넓도록 프린터를 맞춰 늘림
-  const maxPrinter = Math.min(innerWidth * 0.94, wide ? 760 : 420);
-  const w = Math.min(innerWidth * (wide ? 0.5 : 0.66), roomH / ratio * (wide ? 0.82 : 1), maxPrinter * SLOT_RATIO - 24) * CFG.PHOTO_SCALE;
-  const needW = Math.max(pr.width, (w + 24) / SLOT_RATIO);
-  if (needW > pr.width + 1) { printer.style.width = needW + 'px'; await wait(380); }
+  const { w, slotY } = printLayout;
   out.style.top = slotY + 'px';
   out.style.width = (w + 28) + 'px';
   paper.replaceChildren(img);
